@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Industrias Mischen SAC — BI Gestión Comercial v2.1</title>
+  <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23F97316'/><text x='50%25' y='64%25' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>M</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo" id="brandLogoBox">M</div>
+      <div class="brand-text">
+        <h1>Industrias Mischen</h1>
+        <span>BI Gestión Comercial</span>
+        <div><span class="version-pill">v2.1</span></div>
+      </div>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <button class="nav-btn active" data-panel="resumen">📊 Resumen Ejecutivo</button>
+      <button class="nav-btn" data-panel="cartera">👥 Cartera y Semáforo</button>
+      <button class="nav-btn" data-panel="asesores">🏆 Asesores</button>
+      <button class="nav-btn" data-panel="bi">🧠 BI &amp; Segmentación</button>
+      <button class="nav-btn" data-panel="proyecciones">📈 Proyecciones &amp; Funnel</button>
+      <button class="nav-btn" data-panel="maestros">🗂️ Datos Maestros</button>
+      <button class="nav-btn" data-panel="custom">🧩 Mis Paneles</button>
+      <button class="nav-btn" data-panel="config">⚙️ Configuración</button>
+    </nav>
+
+    <div class="sidebar-profile">
+      <div class="avatar" id="profileAvatar">NA</div>
+      <div class="profile-info">
+        <div class="profile-name" id="profileName">Nick Joel Aguilar Garcia</div>
+        <div class="profile-role" id="profileRole">Administrador Comercial</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar(true)" aria-label="Menú">☰</button>
+        <div>
+          <div class="page-title" id="pageTitle">Resumen Ejecutivo</div>
+          <div class="page-subtitle" id="pageSubtitle">Industrias Mischen SAC · Offline-First v2.1</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-soft btn-sm" onclick="exportExecutiveSummary('general')">📄 Resumen General</button>
+        <button class="btn btn-outline btn-sm" onclick="exportCurrentViewExcel()">📥 Exportar Excel</button>
+        <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ PDF</button>
+      </div>
+    </header>
+
+    <!-- FILTROS GLOBALES -->
+    <section class="filters-bar" id="filtersBar">
+      <div class="filter-group"><label>Año</label><select id="fAnio"></select></div>
+      <div class="filter-group">
+        <label>Mes</label>
+        <select id="fMes">
+          <option value="ALL">Todos los meses</option>
+          <option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option>
+          <option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option>
+          <option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+      </div>
+      <div class="filter-group"><label>Asesor</label><select id="fAsesor"></select></div>
+      <div class="filter-group"><label>Familia</label><select id="fFamilia"></select></div>
+      <div class="filter-group"><label>Sector</label><select id="fSector"></select></div>
+      <div class="filter-group"><label>Ciudad</label><select id="fCiudad"></select></div>
+      <div class="filter-group" style="max-width:130px;">
+        <label>Moneda</label>
+        <select id="fMoneda">
+          <option value="CONSOL">Consolidado S/</option>
+          <option value="PEN">Solo PEN</option>
+          <option value="USD">Solo USD</option>
+        </select>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="resetFilters()">Limpiar</button>
+    </section>
+
+    <main class="content">
+      <!-- PANEL 1: RESUMEN EJECUTIVO -->
+      <section class="panel active" id="panel-resumen">
+        <div class="kpi-grid" id="resumenKpis"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Evolución Mensual de Ventas vs. Año Anterior</div>
+                <div class="card-sub">Comparativo interanual en Soles (PEN consolidado)</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartYoY"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Participación por Sector de Cliente (S/ y %)</div>
+                <div class="card-sub">Distribución monetaria y peso porcentual sobre el total</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartSector"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Volumen Equivalente por Familia</div>
+                <div class="card-sub">Cálculo automático: Cantidad × Factor por unidad</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartFamiliaVol"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Avance de Cuota / Participación por Asesor</div>
+                <div class="card-sub" id="cuotaPeriodoLabel">Incluye asesores inactivos con ventas en el periodo</div>
+              </div>
+            </div>
+            <div id="resumenCuotasBox"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Detalle de Ventas Filtradas (<span id="resDetalleCount">0</span>)</div>
+              <div class="card-sub">Histórico transaccional según los filtros aplicados</div>
+            </div>
+            <input type="text" id="searchResDetalle" placeholder="Buscar factura, cliente o producto..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
+          </div>
+          <div class="table-wrap" style="max-height:440px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th><th>Factura</th><th>Cliente</th><th>Asesor</th><th>Familia</th>
+                  <th>Producto</th><th class="text-right">Cant.</th><th class="text-right">Vol. Equiv.</th>
+                  <th>Pago</th><th>Moneda</th><th class="text-right">Monto (S/)</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyResDetalle"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: CARTERA Y SEMAFORIZACIÓN -->
+      <section class="panel" id="panel-cartera">
+        <div class="cartera-filters">
+          <div class="filter-group" style="max-width:260px;">
+            <label>Asesor (Cartera)</label>
+            <select id="cfAsesor"></select>
+          </div>
+          <div class="filter-group" style="max-width:220px;">
+            <label>Estado Semáforo</label>
+            <select id="cfEstado">
+              <option value="ALL">Todos los estados</option>
+              <option value="normal">Verde — Normal</option>
+              <option value="riesgoso">Amarillo — Riesgoso</option>
+              <option value="critico">Naranja — Crítico</option>
+              <option value="perdido">Rojo — Perdido</option>
+              <option value="unica">Morado — Compra Única</option>
+              <option value="inactivo">Plomo — Inactivo</option>
+            </select>
+          </div>
+          <button class="btn btn-wa btn-sm" onclick="sendBulkWhatsAppAlert()">📲 Alertar Cartera (Asesor)</button>
+          <button class="btn btn-outline btn-sm" onclick="exportClientesCSV()">Exportar CSV</button>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-sub="cartera-clientes">Clientes en Cartera</button>
+          <button class="tab-btn" data-sub="cartera-semaforo">Semaforización por Desfase de Ciclo</button>
+        </div>
+
+        <div class="subpanel active" id="cartera-clientes">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Directorio de Clientes (<span id="cliCount">0</span>)</div>
+                <div class="card-sub">Operaciones (Días) agrupa facturas del mismo día como 1 compra · Facturas muestra el total de comprobantes</div>
+              </div>
+              <input type="text" id="searchClientes" placeholder="Buscar RUC o Razón Social..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <div class="table-wrap" style="max-height:540px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>RUC / DNI</th><th>Cliente</th><th>Asesor</th>
+                    <th class="text-right">Operaciones (Días)</th><th class="text-right">Facturas</th>
+                    <th class="text-right">Ciclo Normal</th><th class="text-right">Desfase</th>
+                    <th class="text-right">Monto Total (S/)</th><th>Última Compra</th><th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyClientes"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="cartera-semaforo">
+          <div class="semaforo-grid" id="semaforoPills"></div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Seguimiento por Desfase vs. Ciclo Habitual</div>
+                <div class="card-sub" id="semMethodLabel">Facturas del mismo día = 1 compra · Cálculo: Mediana (Cartera Global)</div>
+              </div>
+              <input type="text" id="searchSemaforo" placeholder="Filtrar cliente o asesor..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <div class="table-wrap" style="max-height:520px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Estado</th><th>Cliente</th><th>Asesor Designado</th>
+                    <th class="text-right">Operaciones</th><th class="text-right">Ciclo Normal</th>
+                    <th class="text-right">Recencia</th><th class="text-right">Desfase</th>
+                    <th>Última Compra</th><th>Alerta</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodySemaforo"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: ASESORES -->
+      <section class="panel" id="panel-asesores">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Desempeño Individual y Comparativo de Asesores</div>
+              <div class="card-sub">Recompra y salud de cartera evaluadas sobre el <strong>histórico global</strong> (no solo el mes filtrado)</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="selectAsesorDetalle" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"></select>
+              <button class="btn btn-primary btn-sm" onclick="exportExecutiveSummary('asesor')">📄 Resumen Individual</button>
+            </div>
+          </div>
+          <div class="kpi-grid" id="asesorKpis"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Comparativo de Ventas (S/) por Asesor</div></div>
+            <div class="chart-wrap"><canvas id="chartAsesorVentas"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Salud de Cartera por Asesor (Semáforo Global)</div>
+                <div class="card-sub">Estado real histórico de los clientes atendidos en el periodo</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartAsesorSalud"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Desglose por Familia y Presentación (Asesor seleccionado)</div>
+              <div class="card-sub">Volumen equivalente exacto por SKU y participación</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:380px;">
+            <table>
+              <thead><tr><th>Familia</th><th>Presentación / Producto</th><th class="text-right">Cant. Vendida</th><th class="text-right">Volumen Equiv.</th><th>Unidad</th><th class="text-right">Facturas</th></tr></thead>
+              <tbody id="tbodyAsesorMix"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 4: BI & SEGMENTACIÓN -->
+      <section class="panel" id="panel-bi">
+        <details class="guide-banner" open>
+          <summary>💡 Guía rápida: ¿Cómo leer este panel de BI &amp; Segmentación?</summary>
+          <ul>
+            <li><strong>Segmentación RFM (Recencia × Frecuencia × Valor):</strong> clasifica automáticamente a cada cliente según su salud global histórica. Haz clic en cualquier tarjeta RFM para filtrar la matriz de Cross-Sell.</li>
+            <li><strong>Curva Pareto ABC (80/20):</strong> identifica los clientes vitales (<strong>Clase A</strong> = 80% de tus ingresos, <strong>B</strong> = siguiente 15%, <strong>C</strong> = último 5%).</li>
+            <li><strong>Matriz Cross-Sell:</strong> prioriza clientes Clase A/B que ya compran <em>Urea Automotriz</em> pero aún no compran <em>Refrigerante</em>, <em>Aceite</em> o <em>Grasa</em>. Haz clic en una fila para ver su historial y enviar WhatsApp.</li>
+          </ul>
+        </details>
+
+        <div class="insights-bar" id="biInsightsBar"></div>
+        <div class="rfm-grid" id="rfmCardsGrid"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Distribución de Cartera por Segmento RFM</div>
+                <div class="card-sub">Basado en el estado global de recompra</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartRFM"></canvas></div>
+            <div class="help-note" id="rfmHelpNote">Selecciona un segmento arriba para enfocar acciones de rescate o venta cruzada.</div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Curva Pareto ABC (Cortes 80% / 95%)</div>
+                <div class="card-sub">Naranja = Clase A · Gris oscuro = Clase B · Gris claro = Clase C</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartPareto"></canvas></div>
+            <div class="help-note" id="paretoHelpNote"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Oportunidades de Cross-Sell (<span id="csCount">0</span> clientes)</div>
+              <div class="card-sub">Ordenado por prioridad comercial · Clic en una fila para abrir historial y WhatsApp</div>
+            </div>
+            <button class="btn btn-outline btn-sm" id="btnResetRFM" onclick="ACTIVE_RFM_FILTER='ALL';renderBI();" style="display:none;">Mostrar todos</button>
+          </div>
+          <div class="table-wrap" style="max-height:440px;">
+            <table>
+              <thead><tr><th>Cliente</th><th>Segmento RFM</th><th>Clase</th><th class="text-right">Monto (S/)</th><th>Urea</th><th>Refrigerante</th><th>Aceite</th><th>Grasa</th><th>Equipos</th></tr></thead>
+              <tbody id="tbodyCrossSell"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 5: PROYECCIONES & FUNNEL -->
+      <section class="panel" id="panel-proyecciones">
+        <details class="guide-banner">
+          <summary>💡 Guía rápida: ¿Cómo interpretar el Forecast y el Funnel?</summary>
+          <p>El <strong>Forecast de 3 escenarios</strong> proyecta tus ingresos según la tendencia histórica lineal: <em>Base</em> (tendencia actual), <em>Optimista (+15%)</em> y <em>Conservador (-15%)</em>. El <strong>Funnel</strong> muestra la conversión y valor histórico de tu cartera global; haz clic en cualquier escalón para ir directo a esos clientes en <em>Cartera y Semáforo</em>.</p>
+        </details>
+
+        <div class="card" style="padding:12px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:12.5px;">Horizonte de proyección:</strong>
+              <select id="projHorizonte" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;" onchange="renderProyecciones()">
+                <option value="3">Próximos 3 meses</option>
+                <option value="6">Próximos 6 meses</option>
+                <option value="12">Próximos 12 meses</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:12.5px;">Métrica:</strong>
+              <select id="projMetrica" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;" onchange="renderProyecciones()">
+                <option value="monto">Ventas (S/)</option>
+                <option value="volumen">Volumen Equivalente</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="projKpis"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Forecast con 3 Escenarios (Base / Optimista / Conservador)</div>
+                <div class="card-sub" id="projSubtitle">Comparado con la cuota mensual configurada</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartForecast"></canvas></div>
+            <div class="help-note" id="projHelpNote"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Funnel de Salud de Cartera (Global)</div>
+                <div class="card-sub">Conversión entre etapas y valor monetario histórico · Clic para explorar</div>
+              </div>
+            </div>
+            <div class="funnel" id="funnelBox"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Pipeline de Recompra Estimada — Próximos 30 Días (<span id="rec30Count">0</span> clientes)</div>
+              <div class="card-sub">Clientes recurrentes cuya próxima compra estimada (<em>Última compra + Ciclo normal</em>) cae en ≤ 30 días</div>
+            </div>
+            <div class="badge" style="background:var(--primary);font-size:12px;" id="rec30TotalBadge">S/ 0.00</div>
+          </div>
+          <div class="table-wrap" style="max-height:380px;">
+            <table>
+              <thead><tr><th>Cliente</th><th>Asesor</th><th class="text-right">Ciclo Normal</th><th>Próx. Compra Est.</th><th class="text-right">Ticket Prom. (S/)</th><th>Estado</th><th>Alerta</th></tr></thead>
+              <tbody id="tbodyRec30"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 6: DATOS MAESTROS -->
+      <section class="panel" id="panel-maestros">
+        <div class="tabs">
+          <button class="tab-btn active" data-sub="m-asesores">Asesores</button>
+          <button class="tab-btn" data-sub="m-productos">Productos</button>
+          <button class="tab-btn" data-sub="m-clientes">Clientes</button>
+          <button class="tab-btn" data-sub="m-ciudades">Ciudades y Sectores</button>
+        </div>
+
+        <div class="subpanel active" id="m-asesores">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Maestro de Asesores Activos</div>
+              <button class="btn btn-primary btn-sm" onclick="addAsesorPrompt()">+ Agregar Asesor</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Nombre</th><th>Celular (WhatsApp)</th><th>Correo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody id="tbodyMAsesores"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="m-productos">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Maestro de Productos y Equivalencias (<span id="mProdCount">0</span>)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" id="searchMProd" placeholder="Buscar producto o familia..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
+                <button class="btn btn-primary btn-sm" onclick="openProductoModal(-1)">+ Agregar Producto</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:500px;">
+              <table>
+                <thead><tr><th>Producto</th><th>Familia</th><th>Presentación</th><th>U. Venta</th><th class="text-right">Factor</th><th>U. Result.</th><th>Equivalencia</th><th>Acciones</th></tr></thead>
+                <tbody id="tbodyMProductos"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="m-clientes">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Maestro de Clientes (<span id="mCliCount">0</span>)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" id="searchMCli" placeholder="Buscar RUC o Razón Social..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
+                <button class="btn btn-primary btn-sm" onclick="openClienteEditModal(-1)">+ Agregar Cliente</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:500px;">
+              <table>
+                <thead><tr><th>Código</th><th>RUC</th><th>Razón Social</th><th>Sector</th><th>Ciudad</th><th>Contacto</th><th class="text-right">Línea Créd.</th><th>Acciones</th></tr></thead>
+                <tbody id="tbodyMClientes"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="m-ciudades">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Ciudades (<span id="mCiuCount">0</span>)</div>
+                <button class="btn btn-primary btn-sm" onclick="addCiudad()">+ Agregar</button>
+              </div>
+              <div id="ciudadesTags" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Sectores de Cliente (<span id="mSecCount">0</span>)</div>
+                <button class="btn btn-primary btn-sm" onclick="addSector()">+ Agregar</button>
+              </div>
+              <div id="sectoresTags" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 7: MIS PANELES (CONSTRUCTOR AVANZADO) -->
+      <section class="panel" id="panel-custom">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Constructor de Dashboards Personalizados</div>
+              <div class="card-sub">8 tipos de widgets · Editables, reordenables, con ancho ajustable y filtro propio opcional</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="openWidgetModal(-1)">+ Nuevo Widget</button>
+              <button class="btn btn-danger btn-sm" onclick="clearCustomWidgets()">Vaciar</button>
+            </div>
+          </div>
+
+          <div class="preset-bar">
+            <span style="font-size:12px;font-weight:700;color:var(--text-muted);align-self:center;">Presets a 1 clic:</span>
+            <button class="btn btn-soft btn-xs" onclick="loadPresetPack('fuga')">🚨 Alerta de Fuga</button>
+            <button class="btn btn-soft btn-xs" onclick="loadPresetPack('mix')">🧪 Mix Urea vs. Lubricantes</button>
+            <button class="btn btn-soft btn-xs" onclick="loadPresetPack('geo')">🗺️ Mapa Ciudad &amp; Sector</button>
+            <button class="btn btn-soft btn-xs" onclick="loadPresetPack('cobranza')">💳 Cobranza y Crédito</button>
+            <button class="btn btn-soft btn-xs" onclick="loadPresetPack('pareto')">⭐ Clientes Clave (Pareto)</button>
+          </div>
+        </div>
+
+        <div class="custom-grid" id="customWidgetsGrid"></div>
+      </section>
+
+      <!-- PANEL 8: CONFIGURACIÓN + HOJA DE CAMBIOS -->
+      <section class="panel" id="panel-config">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div><div class="card-title">📥 Importar / Limpiar Excel de Ventas</div><div class="card-sub">Lee la hoja "Ventas históricas" y deduplica</div></div></div>
+            <div class="dropzone" onclick="document.getElementById('excelInput').click()">
+              <strong>Haz clic para subir tu archivo Excel (.xlsx)</strong>
+              <p>Actualiza el histórico agregando nuevos meses</p>
+              <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" style="display:none" />
+            </div>
+            <div id="importLog" style="margin-top:10px;font-size:12px;color:var(--text-muted);"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">🎨 Identidad Visual, Ciclo y Perfil</div></div>
+            <div class="form-grid">
+              <div class="field"><label>Nombre de Usuario (Logueo local)</label><input type="text" id="cfgUsuario" /></div>
+              <div class="field"><label>Cargo / Rol</label><input type="text" id="cfgRol" /></div>
+              <div class="field"><label>Color Primario</label><input type="color" id="cfgColor" value="#F97316" style="height:38px;padding:2px;" /></div>
+              <div class="field"><label>Tipo de Cambio USD → PEN</label><input type="number" step="0.01" id="cfgTC" /></div>
+              <div class="field"><label>Fecha de Referencia (Semáforo)</label><input type="date" id="cfgFechaRef" /></div>
+              <div class="field">
+                <label>Cálculo de Ciclo Normal</label>
+                <select id="cfgMetodoCiclo">
+                  <option value="mediana">Mediana (recomendado)</option>
+                  <option value="promedio">Promedio</option>
+                </select>
+              </div>
+              <div class="field"><label>Subir Logo (PNG/JPG)</label><input type="file" id="cfgLogo" accept="image/*" /></div>
+              <div class="field"><label>Subir Favicon / Ícono</label><input type="file" id="cfgFavicon" accept="image/*" /></div>
+            </div>
+            <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="saveGeneralConfig()">Guardar Configuración</button>
+              <button class="btn btn-outline btn-sm" onclick="resetBranding()">Restaurar Logo/Color</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">🎯 Cuotas Mensuales por Asesor (Histórico)</div><div class="card-sub">Registro mes a mes en Soles (S/)</div></div>
+            <input type="month" id="cfgCuotaMes" value="2026-12" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;" onchange="renderCuotasConfig()" />
+          </div>
+          <div id="cfgCuotasForm" class="form-grid"></div>
+          <div style="margin-top:12px;"><button class="btn btn-primary btn-sm" onclick="saveCuotasMes()">Guardar Cuotas del Mes</button></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div><div class="card-title">💾 Respaldo y Restauración Offline</div></div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="exportFullBackupJSON()">Exportar Respaldo (.json)</button>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">Restaurar (.json)<input type="file" id="jsonRestoreInput" accept=".json" style="display:none" /></label>
+              <button class="btn btn-danger btn-sm" onclick="resetToSeedData()">Restablecer v2.1</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div><div class="card-title">📋 Hoja de Cambios (Changelog)</div><div class="card-sub">Historial de mejoras por versión</div></div></div>
+            <div class="changelog-entry">
+              <h4>v2.1 — 2026-12-19 (Actual)</h4>
+              <ul>
+                <li><strong>Fuente única global de semaforización</strong> (<code>getGlobalClientHealthMap</code>): estado real histórico en todos los paneles.</li>
+                <li><strong>Resumen Ejecutivo:</strong> asesores inactivos visibles en cuotas/participación (<code>⚪ Inactivo</code>).</li>
+                <li><strong>Cartera y Semáforo:</strong> columnas separadas <strong>Operaciones (Días)</strong> y <strong>Facturas</strong>.</li>
+                <li><strong>Asesores (6 KPIs):</strong> Tasa de Recompra histórica global + <strong>Clientes Nuevos</strong> + <strong>Avance de Cuota</strong>.</li>
+                <li><strong>BI &amp; Segmentación:</strong> guía de lectura, insights automáticos, RFM clicable, Pareto 80/95 y Cross-Sell accionable.</li>
+                <li><strong>Proyecciones &amp; Funnel:</strong> 3 escenarios, horizonte 3/6/12m, Gap vs. Cuota, Funnel con S/% y Recompra 30 días.</li>
+                <li><strong>Mis Paneles Avanzado:</strong> 8 tipos de widgets, edición completa, filtros propios, ancho/orden y 5 presets.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry" style="border-left-color:#94A3B8;">
+              <h4 style="color:#475569;">v2.0 — 2026-12-19</h4>
+              <ul><li>Semaforización por desfase de ciclo, filtros aislados en Cartera, WhatsApp masivo, CRUD Maestros y detalle de ventas en Resumen.</li></ul>
+            </div>
+            <div class="changelog-entry" style="border-left-color:#CBD5E1;">
+              <h4 style="color:#64748B;">v1.0 — 2026-12-19</h4>
+              <ul><li>Lanzamiento inicial offline-first con 8 paneles, tema naranja, IndexedDB y resúmenes imprimibles.</li></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL HISTORIAL DE CLIENTE -->
+<div class="modal-backdrop" id="clientModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="card-title" id="cmTitle">Detalle de Cliente</div><div class="card-sub" id="cmSub">RUC · Asesor</div></div>
+      <button class="close-btn" onclick="closeModal('clientModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="kpi-grid" id="cmKpis" style="margin-bottom:14px;"></div>
+      <div class="table-wrap" style="max-height:360px;">
+        <table>
+          <thead><tr><th>Fecha</th><th>Factura</th><th>Asesor</th><th>Producto</th><th class="text-right">Cant.</th><th>Pago</th><th>Moneda</th><th class="text-right">Total Fact.</th></tr></thead>
+          <tbody id="cmTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <a id="cmWaBtn" href="#" target="_blank" class="btn btn-wa btn-sm">💬 Enviar Alerta WhatsApp</a>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('clientModal')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PRODUCTO (CRUD) -->
+<div class="modal-backdrop" id="productoModal">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-header"><div class="card-title" id="pmTitle">Agregar Producto</div><button class="close-btn" onclick="closeModal('productoModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="pmIdx" value="-1" />
+      <div class="form-grid">
+        <div class="field" style="grid-column:1/-1;"><label>Nombre del Producto / Presentación</label><input type="text" id="pmNombre" /></div>
+        <div class="field"><label>Familia</label><input type="text" id="pmFamilia" list="famSuggestions" /><datalist id="famSuggestions"><option value="UREA AUTOMOTRIZ"><option value="REFRIGERANTE"><option value="ACEITE"><option value="GRASA"><option value="EQUIPOS"><option value="OTROS"></datalist></div>
+        <div class="field"><label>Presentación</label><input type="text" id="pmPres" /></div>
+        <div class="field"><label>Unidad de Venta</label><input type="text" id="pmUVenta" /></div>
+        <div class="field"><label>Factor por Unidad</label><input type="number" step="0.01" id="pmFactor" value="1" /></div>
+        <div class="field"><label>Unidad Resultante</label><input type="text" id="pmURes" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('productoModal')">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="saveProducto()">Guardar Producto</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CLIENTE (CRUD) -->
+<div class="modal-backdrop" id="clienteEditModal">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal-header"><div class="card-title" id="cemTitle">Agregar Cliente</div><button class="close-btn" onclick="closeModal('clienteEditModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="cemIdx" value="-1" />
+      <div class="form-grid">
+        <div class="field"><label>Código Cliente</label><input type="text" id="cemCodigo" /></div>
+        <div class="field"><label>RUC / DNI</label><input type="text" id="cemRuc" /></div>
+        <div class="field" style="grid-column:1/-1;"><label>Razón Social</label><input type="text" id="cemRazon" /></div>
+        <div class="field"><label>Sector</label><select id="cemSector"></select></div>
+        <div class="field"><label>Ciudad</label><select id="cemCiudad"></select></div>
+        <div class="field"><label>Contacto</label><input type="text" id="cemContacto" /></div>
+        <div class="field"><label>Celular</label><input type="text" id="cemCelular" /></div>
+        <div class="field"><label>Línea de Crédito (S/)</label><input type="number" step="100" id="cemLinea" value="0" /></div>
+        <div class="field" style="grid-column:1/-1;"><label>Dirección</label><input type="text" id="cemDir" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('clienteEditModal')">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="saveClienteEdit()">Guardar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL WIDGET AVANZADO -->
+<div class="modal-backdrop" id="widgetModal">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header"><div class="card-title" id="wmTitle">Nuevo Widget Personalizado</div><button class="close-btn" onclick="closeModal('widgetModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="wIdx" value="-1" />
+      <div class="form-grid">
+        <div class="field" style="grid-column:1/-1;"><label>Título del Widget</label><input type="text" id="wTitle" placeholder="Ej. Top 10 Clientes por Volumen" /></div>
+        <div class="field" style="grid-column:1/-1;"><label>Subtítulo / Nota guía (opcional)</label><input type="text" id="wSub" placeholder="Ej. Enfocado en línea de Urea Automotriz" /></div>
+        <div class="field">
+          <label>Tipo de Presentación</label>
+          <select id="wType">
+            <option value="kpi">Tarjeta KPI (Número grande)</option>
+            <option value="bar">Barras Verticales</option>
+            <option value="hbar">Barras Horizontales (Ranking)</option>
+            <option value="stacked">Barras Apiladas (Estado Semáforo)</option>
+            <option value="doughnut">Dona</option>
+            <option value="line">Área / Tendencia</option>
+            <option value="radar">Radar (Araña)</option>
+            <option value="scatter">Dispersión (Frec. vs. Ticket)</option>
+            <option value="table">Tabla Dinámica Resumida</option>
+            <option value="gauge">Barra de Progreso vs. Meta</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Agrupar por (Dimensión)</label>
+          <select id="wGroup">
+            <option value="asesor">Asesor</option>
+            <option value="cliente">Cliente</option>
+            <option value="ciudad">Ciudad</option>
+            <option value="sector">Sector</option>
+            <option value="familia">Familia de Producto</option>
+            <option value="producto">Producto / Presentación</option>
+            <option value="condicion">Condición de Pago</option>
+            <option value="moneda">Moneda</option>
+            <option value="estado">Estado Semáforo (Global)</option>
+            <option value="mes">Mes</option>
+            <option value="anio">Año</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Métrica (Cálculo)</label>
+          <select id="wMetric">
+            <option value="monto">Ventas (S/ consolidado)</option>
+            <option value="volumen">Volumen Equivalente</option>
+            <option value="facturas">N° de Facturas</option>
+            <option value="operaciones">Operaciones (Días distintos)</option>
+            <option value="ticket">Ticket Promedio (S/)</option>
+            <option value="clientes">Clientes Únicos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Límite Top N</label>
+          <select id="wLimit">
+            <option value="5">Top 5</option>
+            <option value="10" selected>Top 10</option>
+            <option value="15">Top 15</option>
+            <option value="20">Top 20</option>
+            <option value="999">Todos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ordenamiento</label>
+          <select id="wSort">
+            <option value="desc">Mayor a menor</option>
+            <option value="asc">Menor a mayor</option>
+            <option value="alpha">Alfabético / Cronológico</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Paleta de Color</label>
+          <select id="wPalette">
+            <option value="orange">Naranja Corporativo</option>
+            <option value="semaforo">Semáforo</option>
+            <option value="dark">Ejecutivo Oscuro</option>
+            <option value="multi">Multicolor</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ancho en pantalla</label>
+          <select id="wSpan">
+            <option value="half">Medio ancho (1/2)</option>
+            <option value="full">Ancho completo (Full)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Meta / Referencia (opcional)</label>
+          <input type="number" step="1" id="wTarget" placeholder="Ej. 100000" />
+        </div>
+        <div class="field">
+          <label>Filtro fijo: Familia (opcional)</label>
+          <select id="wFixFam"><option value="ALL">Sin filtro fijo</option></select>
+        </div>
+        <div class="field">
+          <label>Filtro fijo: Estado Semáforo (opcional)</label>
+          <select id="wFixEst">
+            <option value="ALL">Sin filtro fijo</option>
+            <option value="normal">Normal</option>
+            <option value="riesgoso">Riesgoso</option>
+            <option value="critico">Crítico</option>
+            <option value="perdido">Perdido</option>
+            <option value="unica">Compra Única</option>
+            <option value="inactivo">Inactivo</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('widgetModal')">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="saveWidget()">Guardar Widget</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="seed_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
