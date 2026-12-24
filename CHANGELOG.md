@@ -1,17 +1,21 @@
 # Hoja de Cambios (CHANGELOG) — Industrias Mischen SAC BI Comercial
 
-## [v2.1] - 2026-12-19
+## [v2.3] - 2026-12-24
 ### Nuevas funcionalidades y correcciones
-- **Fuente única global de semaforización (`getGlobalClientHealthMap()`):** el estado de cada cliente (*Normal, Riesgoso, Crítico, Perdido, Compra Única, Inactivo*), su ciclo normal y desfase se calculan ahora sobre todo el histórico global, garantizando consistencia en todos los paneles, gráficos, modales y exportaciones.
-- **Resumen Ejecutivo:** el bloque *Avance de Cuota / Participación por Asesor* incluye ahora también a asesores inactivos que tuvieron ventas en el periodo filtrado (marcados como `⚪ Inactivo` y con etiqueta *Sin cuota asignada* si no tienen meta).
-- **Cartera y Semáforo (Opción A):** columnas separadas **`Operaciones (Días)`** (1 por día) y **`Facturas`** (total de comprobantes emitidos).
-- **Panel Asesores (6 KPIs):** *Tasa de Recompra* evaluada sobre la cartera histórica global del cliente + nuevas tarjetas de **Clientes Nuevos** (primera compra histórica en el periodo) y **Avance de Cuota** (S/ real vs. meta + barra de progreso).
-- **BI & Segmentación mejorado:** guía de lectura colapsable, 3 **Insights Automáticos**, tarjetas **RFM clicables**, **Curva Pareto ABC** con cortes 80%/95% y colores A/B/C, y **Matriz Cross-Sell** con badges (`✓ Compra` / `+ Ofrecer`) y clic directo al modal de WhatsApp.
-- **Proyecciones & Funnel mejorado:** **Forecast de 3 escenarios** (*Optimista, Base, Conservador*) con horizonte seleccionable (3/6/12 meses en S/ o Volumen), **Brecha vs. Cuota Mensual**, **Funnel enriquecido** (% de conversión + valor en S/ + clic a cartera) y **Pipeline de Recompra a 30 días**.
-- **Mis Paneles Avanzado:** 10 tipos de widgets (KPI, Barras, Barras Horizontales, Apiladas, Dona, Área, Radar, Dispersión, Tabla Dinámica y Barra de Progreso/Gauge), edición completa, filtros propios por widget, reordenamiento, ancho 1/2 o Full y **5 presets a 1 clic**.
+- **Drill-down interactivo en gráficos:** al hacer clic en barras, sectores, líneas o puntos de los gráficos (`Evolución YoY`, `Participación por Sector`, `Volumen por Familia`, `Ventas por Asesor`, `RFM`, etc.) se abre un modal desplegable (`#drilldownModal`) con KPIs y el detalle exacto de operaciones asociadas.
+- **Concordancia de moneda:** helpers dinámicos (`fmtM()`, `getCurrSym()`) para mostrar `S/` o `US$` de forma coherente en KPIs, tooltips de gráficos, tablas de detalle y modales según el filtro de moneda seleccionado.
+- **Ordenamiento por cabecera en tablas:** todas las tablas (excepto columnas de acciones/alerta) permiten ordenar ascendente o descendente con un clic, detectando automáticamente fecha (`YYYY-MM-DD`), número/moneda/porcentaje o texto.
+- **Renombre y limpieza de Cartera:** *Cartera y Semáforo* se renombra a **Semáforo de Clientes** y se elimina la pestaña duplicada *Clientes en cartera*, dejando la semaforización por desfase de ciclo accesible directamente.
+- **Datos de contacto en modal de cliente:** el panel desplegable de cada cliente ahora incluye una tarjeta con *Contacto*, *Celular/Teléfono* (con enlace `tel:`), *Sector*, *Ciudad*, *Línea de Crédito*, *Dirección* y *Observaciones*.
+
+## [v2.2] - 2026-12-19
+- Sincronización limpia de `index.html` y `styles.css` con `app.js` para corregir el bloqueo de navegación en el paquete comprimido.
+
+## [v2.1] - 2026-12-19
+- Fuente única global de semaforización (`getGlobalClientHealthMap()`), inclusión de asesores inactivos en cuotas/participación, 6 KPIs de asesores, BI & Segmentación mejorado, Forecast 3 escenarios, Pipeline de recompra a 30 días y constructor avanzado de widgets con 5 presets.
 
 ## [v2.0] - 2026-12-19
-- Semaforización por desfase de ciclo normal (Mediana/Promedio), filtros aislados en Cartera y Semáforo, alerta masiva por WhatsApp, CRUD completo en Datos Maestros, Participación por Sector en S/ y %, tabla de detalle de ventas en Resumen y hoja de cambios integrada.
+- Semaforización por desfase de ciclo normal (Mediana/Promedio), filtros aislados, alerta masiva WhatsApp, CRUD completo en Datos Maestros, Participación por Sector en S/ y % y tabla de detalle de ventas en Resumen.
 
 ## [v1.0] - 2026-12-19
 - Lanzamiento inicial offline-first con 8 paneles, tema naranja (`#F97316`), persistencia en IndexedDB, RFM, Pareto ABC, Cross-Sell, Forecast lineal, Funnel, constructor de widgets y Resumen Ejecutivo imprimible.
