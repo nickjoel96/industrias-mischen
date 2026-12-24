@@ -11,6 +11,91 @@ let ACTIVE_RFM_FILTER = 'ALL';
 const fmtS = (n) => 'S/ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtN = (n) => (Number(n) || 0).toLocaleString('es-PE', { maximumFractionDigits: 1 });
 const fmtPct = (n) => (Number(n) || 0).toFixed(1) + '%';
+const fmtUSD = (n) => 'US$ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function getCurrMode() {
+  const el = document.getElementById('fMoneda');
+  return el ? el.value : 'CONSOL';
+}
+function getCurrSym() { return getCurrMode() === 'USD' ? 'US$' : 'S/'; }
+function fmtM(n) { return getCurrMode() === 'USD' ? fmtUSD(n) : fmtS(n); }
+function openDrilldownModal(title, subtitle, rows) {
+  const totalMonto = rows.reduce((s, r) => s + (Number(r.monto) || 0), 0);
+  const totalVol = rows.reduce((s, r) => s + (Number(r.volumen) || 0), 0);
+  const factCount = new Set(rows.map(r => r.n)).size;
+  const cliCount = new Set(rows.map(r => r.r || r.c)).size;
+  document.getElementById('ddTitle').textContent = title;
+  document.getElementById('ddSub').textContent = subtitle || `${rows.length} líneas de operación`;
+  document.getElementById('thDdMonto').textContent = `Monto (${getCurrSym()})`;
+  document.getElementById('ddKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Monto Total</div><div class="kpi-value">${fmtM(totalMonto)}</div><div class="kpi-meta">${getCurrMode() === 'USD' ? 'Dólares (USD)' : 'Soles (PEN consolidado)'}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Volumen Equiv.</div><div class="kpi-value">${fmtN(totalVol)}</div><div class="kpi-meta">Unidades resultantes</div></div>
+    <div class="kpi-card"><div class="kpi-label">Facturas</div><div class="kpi-value">${fmtN(factCount)}</div><div class="kpi-meta">${rows.length} líneas</div></div>
+    <div class="kpi-card"><div class="kpi-label">Clientes</div><div class="kpi-value">${fmtN(cliCount)}</div><div class="kpi-meta">Únicos</div></div>
+  `;
+  const sorted = [...rows].sort((a, b) => b.f.localeCompare(a.f));
+  document.getElementById('ddTbody').innerHTML = sorted.slice(0, 300).map(r => `
+    <tr>
+      <td>${r.f}</td><td class="font-mono">${r.n}</td><td>${r.c}</td><td>${formatAsesorLabel(r.a, true)}</td>
+      <td>${r.familia}</td><td>${r.p}</td><td class="text-right">${fmtN(r.q)}</td>
+      <td class="text-right">${fmtN(r.volumen)} ${r.unidad_res}</td><td>${r.cp}</td><td>${r.m}</td>
+      <td class="text-right font-mono">${fmtM(r.monto)}</td>
+    </tr>
+  `).join('') || `<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:18px;">Sin operaciones para esta selección.</td></tr>`;
+  openModal('drilldownModal');
+}
+
+/* ======================== ORDENAMIENTO DE TABLAS ======================== */
+function parseSortValue(txt) {
+  const s = (txt || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { type: 'date', val: s };
+  const cleaned = s.replace(/S\/|US\$|\$|,|%|\+|\s+d$/gi, '').trim();
+  if (cleaned !== '' && /^-?\d+(\.\d+)?$/.test(cleaned)) return { type: 'num', val: parseFloat(cleaned) };
+  return { type: 'str', val: s.toLowerCase() };
+}
+function attachTableSorting() {
+  document.querySelectorAll('table').forEach(tbl => {
+    const thead = tbl.querySelector('thead');
+    const tbody = tbl.querySelector('tbody');
+    if (!thead || !tbody) return;
+    thead.querySelectorAll('th').forEach((th, colIdx) => {
+      if (th.dataset.sortBound) return;
+      th.dataset.sortBound = '1';
+      const label = th.textContent.trim();
+      if (!label || ['alerta', 'acciones'].includes(label.toLowerCase())) return;
+      th.classList.add('sortable');
+      th.title = 'Clic para ordenar';
+      if (!th.querySelector('.sort-ind')) {
+        const sp = document.createElement('span');
+        sp.className = 'sort-ind';
+        sp.textContent = '⇅';
+        th.appendChild(sp);
+      }
+      th.addEventListener('click', () => {
+        const isAsc = th.classList.contains('sort-asc');
+        thead.querySelectorAll('th.sortable').forEach(h => {
+          h.classList.remove('sort-asc', 'sort-desc');
+          const ind = h.querySelector('.sort-ind');
+          if (ind) ind.textContent = '⇅';
+        });
+        const dir = isAsc ? -1 : 1;
+        th.classList.add(dir === 1 ? 'sort-asc' : 'sort-desc');
+        th.querySelector('.sort-ind').textContent = dir === 1 ? '▲' : '▼';
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        rows.sort((ra, rb) => {
+          const ca = ra.children[colIdx];
+          const cb = rb.children[colIdx];
+          if (!ca || !cb) return 0;
+          const va = parseSortValue(ca.textContent);
+          const vb = parseSortValue(cb.textContent);
+          if (va.type === 'num' && vb.type === 'num') return (va.val - vb.val) * dir;
+          if (va.type === 'date' && vb.type === 'date') return va.val.localeCompare(vb.val) * dir;
+          return va.val.localeCompare(vb.val, 'es', { numeric: true }) * dir;
+        });
+        rows.forEach(r => tbody.appendChild(r));
+      });
+    });
+  });
+}
 const daysDiff = (d1, d2) => Math.max(0, Math.round((new Date(d2 + 'T00:00:00') - new Date(d1 + 'T00:00:00')) / 86400000));
 const addDaysStr = (d, days) => {
   const dt = new Date(d + 'T00:00:00');
@@ -81,6 +166,7 @@ async function init() {
   applyBranding();
   populateFilterDropdowns();
   bindEvents();
+  attachTableSorting();
   renderAll();
 }
 
@@ -286,7 +372,6 @@ function bindEvents() {
   document.getElementById('searchResDetalle').addEventListener('input', renderResumenDetalle);
   document.getElementById('cfAsesor').addEventListener('change', renderCartera);
   document.getElementById('cfEstado').addEventListener('change', renderCartera);
-  document.getElementById('searchClientes').addEventListener('input', renderCartera);
   document.getElementById('searchSemaforo').addEventListener('input', renderCartera);
   document.getElementById('searchMProd').addEventListener('input', renderMaestros);
   document.getElementById('searchMCli').addEventListener('input', renderMaestros);
@@ -355,9 +440,9 @@ function renderResumen() {
   const saludPct = cliGlobalList.length ? (saludables / cliGlobalList.length) * 100 : 0;
 
   document.getElementById('resumenKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">Venta Total</div><div class="kpi-value">${fmtS(totalMonto)}</div><div class="kpi-meta">${yoyHtml}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Venta Total (${getCurrSym()})</div><div class="kpi-value">${fmtM(totalMonto)}</div><div class="kpi-meta">${yoyHtml}</div></div>
     <div class="kpi-card"><div class="kpi-label">Volumen Equivalente</div><div class="kpi-value">${fmtN(totalVol)}</div><div class="kpi-meta">LT / GL / KG / UND equiv.</div></div>
-    <div class="kpi-card"><div class="kpi-label">Facturas Únicas</div><div class="kpi-value">${fmtN(facturasSet.size)}</div><div class="kpi-meta">Ticket prom: ${fmtS(ticketProm)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Facturas Únicas</div><div class="kpi-value">${fmtN(facturasSet.size)}</div><div class="kpi-meta">Ticket prom: ${fmtM(ticketProm)}</div></div>
     <div class="kpi-card"><div class="kpi-label">Clientes Atendidos</div><div class="kpi-value">${cliGlobalList.length}</div><div class="kpi-meta">Salud global (Verde): ${fmtPct(saludPct)}</div></div>
   `;
 
@@ -376,7 +461,19 @@ function renderResumen() {
         { label: prevY, data: months.map(m => allNoDate.filter(r => r.f.startsWith(`${prevY}-${m}`)).reduce((s, r) => s + r.monto, 0)), backgroundColor: '#CBD5E1', borderRadius: 6 }
       ]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtM(ctx.parsed.y)}` } } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const mIdx = els[0].index;
+        const dsIdx = els[0].datasetIndex;
+        const yr = dsIdx === 0 ? currY : prevY;
+        const m = months[mIdx];
+        const drillRows = allNoDate.filter(r => r.f.startsWith(`${yr}-${m}`));
+        openDrilldownModal(`Ventas ${monthLabels[mIdx]} ${yr}`, `Comparativo interanual · ${drillRows.length} registros`, drillRows);
+      }
+    }
   });
 
   // Participación por Sector (S/ y %)
@@ -389,10 +486,18 @@ function renderResumen() {
   CHARTS['chartSector'] = new Chart(document.getElementById('chartSector'), {
     type: 'doughnut',
     data: {
-      labels: secKeys.map(k => `${k}: ${fmtS(secMap[k])} (${fmtPct((secMap[k]/secTotal)*100)})`),
+      labels: secKeys.map(k => `${k}: ${fmtM(secMap[k])} (${fmtPct((secMap[k]/secTotal)*100)})`),
       datasets: [{ data: secVals, backgroundColor: ['#F97316','#0F172A','#FB923C','#64748B','#FDBA74','#94A3B8'] }]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } }
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const sec = secKeys[els[0].index];
+        openDrilldownModal(`Sector: ${sec}`, `Operaciones filtradas`, rows.filter(r => r.sector === sec));
+      }
+    }
   });
 
   // Volumen Familia
@@ -402,7 +507,15 @@ function renderResumen() {
   CHARTS['chartFamiliaVol'] = new Chart(document.getElementById('chartFamiliaVol'), {
     type: 'bar',
     data: { labels: Object.keys(famMap), datasets: [{ label: 'Volumen Equiv.', data: Object.values(famMap), backgroundColor: '#EA580C', borderRadius: 6 }] },
-    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } }
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const fam = Object.keys(famMap)[els[0].index];
+        openDrilldownModal(`Familia: ${fam}`, `Volumen equivalente y detalle`, rows.filter(r => r.familia === fam));
+      }
+    }
   });
 
   // Cuotas y Participación (incluye asesores inactivos con ventas en el periodo)
@@ -458,13 +571,14 @@ function renderResumenDetalle() {
   const rows = getFilteredSales().sort((a,b) => b.f.localeCompare(a.f));
   const q = (document.getElementById('searchResDetalle').value || '').toLowerCase();
   const list = q ? rows.filter(r => r.c.toLowerCase().includes(q) || r.n.toLowerCase().includes(q) || r.p.toLowerCase().includes(q)) : rows;
+  const thRM = document.getElementById('thResMonto'); if (thRM) thRM.childNodes[0].textContent = `Monto (${getCurrSym()}) `;
   document.getElementById('resDetalleCount').textContent = list.length;
   document.getElementById('tbodyResDetalle').innerHTML = list.slice(0, 200).map(r => `
     <tr>
       <td>${r.f}</td><td class="font-mono">${r.n}</td><td>${r.c}</td><td>${formatAsesorLabel(r.a, true)}</td>
       <td>${r.familia}</td><td>${r.p}</td><td class="text-right">${fmtN(r.q)}</td>
       <td class="text-right">${fmtN(r.volumen)} ${r.unidad_res}</td><td>${r.cp}</td><td>${r.m}</td>
-      <td class="text-right font-mono">${fmtS(r.monto)}</td>
+      <td class="text-right font-mono">${fmtM(r.monto)}</td>
     </tr>
   `).join('');
 }
@@ -486,26 +600,6 @@ function renderCartera() {
   const fE = document.getElementById('cfEstado').value;
 
   document.getElementById('semMethodLabel').textContent = `Facturas del mismo día = 1 compra · Cálculo: ${(STATE.config.metodo_ciclo || 'mediana').toUpperCase()} (Cartera Global)`;
-
-  // Tab 1: Clientes (Opción A: Operaciones (Días) + Facturas)
-  const q1 = (document.getElementById('searchClientes').value || '').toLowerCase();
-  const list1 = clientesAsesor.filter(c => (fE === 'ALL' || c.sem.key === fE) && (c.nombre.toLowerCase().includes(q1) || (c.ruc || '').includes(q1)));
-  document.getElementById('cliCount').textContent = list1.length;
-  document.getElementById('tbodyClientes').innerHTML = list1.slice(0, 350).map(c => {
-    const desfaseStr = c.desfase === null ? '—' : (c.desfase > 0 ? `<strong style="color:#DC2626">+${c.desfase} d</strong>` : `<span style="color:#16A34A">${c.desfase} d</span>`);
-    return `<tr class="clickable" onclick="openClientModal('${c.ruc || c.nombre.replace(/'/g,"")}')">
-      <td class="font-mono">${c.ruc || '-'}</td>
-      <td><strong>${c.nombre}</strong></td>
-      <td>${formatAsesorLabel(c.ultimoAsesor, true)}</td>
-      <td class="text-right"><strong>${c.diasCompra}</strong></td>
-      <td class="text-right">${c.numFacturas}</td>
-      <td class="text-right">${c.cicloNormal !== null ? c.cicloNormal + ' d' : 'Sin ciclo'}</td>
-      <td class="text-right">${desfaseStr}</td>
-      <td class="text-right font-mono">${fmtS(c.monto)}</td>
-      <td>${c.ultimaFecha}</td>
-      <td><span class="badge" style="background:${c.sem.color}">${c.sem.label}</span></td>
-    </tr>`;
-  }).join('');
 
   // Pills
   const counts = { ALL: clientesAsesor.length, normal: 0, riesgoso: 0, critico: 0, perdido: 0, unica: 0, inactivo: 0 };
@@ -585,8 +679,22 @@ function openClientModal(rucOrName) {
   const ase = h ? h.ultimoAsesor : hist[0].a;
   const aseObj = aseMap.get(ase.toUpperCase());
 
+  const { cliMap } = getMaps();
+  const cliInfo = cliMap.get(hist[0].r) || STATE.clientes.find(c => (c.razon_social || '').toUpperCase().trim() === (hist[0].c || '').toUpperCase().trim()) || {};
   document.getElementById('cmTitle').textContent = hist[0].c;
   document.getElementById('cmSub').innerHTML = `RUC/DNI: ${hist[0].r} · Último asesor: ${formatAsesorLabel(ase, true)}`;
+  const cBox = document.getElementById('cmContactBox');
+  if (cBox) {
+    cBox.innerHTML = `
+      <div class="cc-item"><strong>Contacto</strong>${cliInfo.contacto || 'No registrado'}</div>
+      <div class="cc-item"><strong>Celular / Teléfono</strong>${cliInfo.celular ? `<a href="tel:${cliInfo.celular}" style="color:var(--primary-dark);font-weight:700;text-decoration:none;">${cliInfo.celular}</a>` : 'No registrado'}</div>
+      <div class="cc-item"><strong>Sector</strong>${cliInfo.sector || (h ? h.sector : 'SIN SECTOR')}</div>
+      <div class="cc-item"><strong>Ciudad</strong>${cliInfo.ciudad || (h ? h.ciudad : 'SIN CIUDAD')}</div>
+      <div class="cc-item"><strong>Línea de Crédito</strong>${cliInfo.linea_credito ? fmtS(cliInfo.linea_credito) : 'S/ 0.00'}</div>
+      <div class="cc-item" style="grid-column:1/-1;"><strong>Dirección</strong>${cliInfo.direccion || 'No registrada'}</div>
+      ${cliInfo.observaciones ? `<div class="cc-item" style="grid-column:1/-1;"><strong>Observaciones</strong>${cliInfo.observaciones}</div>` : ''}
+    `;
+  }
   document.getElementById('cmKpis').innerHTML = `
     <div class="kpi-card"><div class="kpi-label">Estado Global</div><div class="kpi-value" style="font-size:18px;color:${h.sem.color}">${h.sem.label}</div><div class="kpi-meta">${h.cicloNormal !== null ? `Ciclo: ${h.cicloNormal}d · Desfase: ${h.desfase > 0 ? '+' : ''}${h.desfase}d` : `Hace ${h.diasSinCompra} días`}</div></div>
     <div class="kpi-card"><div class="kpi-label">Operaciones (Días)</div><div class="kpi-value" style="font-size:20px">${h.diasCompra}</div><div class="kpi-meta">${h.numFacturas} facturas totales</div></div>
@@ -659,8 +767,16 @@ function renderAsesores() {
   destroyChart('chartAsesorVentas');
   CHARTS['chartAsesorVentas'] = new Chart(document.getElementById('chartAsesorVentas'), {
     type: 'bar',
-    data: { labels: vKeys.map(a => formatAsesorLabel(a, false)), datasets: [{ label: 'Ventas (S/)', data: vKeys.map(k => vMap[k]), backgroundColor: '#F97316', borderRadius: 6 }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    data: { labels: vKeys.map(a => formatAsesorLabel(a, false)), datasets: [{ label: `Ventas (${getCurrSym()})`, data: vKeys.map(k => vMap[k]), backgroundColor: '#F97316', borderRadius: 6 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmtM(ctx.parsed.y) } } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const aName = vKeys[els[0].index];
+        openDrilldownModal(`Asesor: ${formatAsesorLabel(aName, false)}`, `Ventas en el periodo filtrado`, allRows.filter(r => r.a === aName));
+      }
+    }
   });
 
   // Salud por asesor (Semáforo GLOBAL de clientes atendidos en el periodo)
@@ -766,7 +882,16 @@ function renderBI() {
       labels: rfmDefs.map(d => d.name),
       datasets: [{ label: 'Clientes', data: rfmDefs.map(d => clientes.filter(c => c.rfm === d.name).length), backgroundColor: rfmDefs.map(d => d.color), borderRadius: 6 }]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const seg = rfmDefs[els[0].index].name;
+        const segKeys = new Set(clientes.filter(c => c.rfm === seg).map(c => c.key));
+        openDrilldownModal(`Segmento RFM: ${seg}`, `Operaciones de clientes en este segmento`, rows.filter(r => segKeys.has(r.r || r.c)));
+      }
+    }
   });
 
   // Pareto Chart con colores A/B/C y líneas 80% / 95%

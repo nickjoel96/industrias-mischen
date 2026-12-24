@@ -283,3 +283,16 @@ tbody tr.clickable { cursor: pointer; }
   .content { padding: 0 !important; }
   .card, .kpi-card { box-shadow: none !important; break-inside: avoid; }
 }
+
+/* v2.3: Sortable headers & Contact card in modal */
+thead th.sortable { cursor: pointer; user-select: none; position: sticky; top: 0; z-index: 2; transition: background .15s; }
+thead th.sortable:hover { background: var(--primary-light); color: var(--primary-dark); }
+thead th.sortable .sort-ind { margin-left: 5px; font-size: 10px; opacity: .55; }
+thead th.sortable.sort-asc .sort-ind, thead th.sortable.sort-desc .sort-ind { opacity: 1; color: var(--primary-dark); }
+.client-contact-box {
+  background: #F8FAFC; border: 1px solid var(--border); border-left: 4px solid var(--primary);
+  border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 14px; font-size: 12.5px;
+}
+.client-contact-box .cc-item strong { display: block; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+.chart-click-hint { font-size: 11px; color: var(--text-muted); font-style: italic; }

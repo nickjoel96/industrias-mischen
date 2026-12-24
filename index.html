@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Industrias Mischen SAC — BI Gestión Comercial v2.1</title>
+  <title>Industrias Mischen SAC — BI Gestión Comercial v2.3</title>
   <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23F97316'/><text x='50%25' y='64%25' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>M</text></svg>" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -19,13 +19,13 @@
       <div class="brand-text">
         <h1>Industrias Mischen</h1>
         <span>BI Gestión Comercial</span>
-        <div><span class="version-pill">v2.1</span></div>
+        <div><span class="version-pill">v2.3</span></div>
       </div>
     </div>
 
     <nav class="nav" id="mainNav">
       <button class="nav-btn active" data-panel="resumen">📊 Resumen Ejecutivo</button>
-      <button class="nav-btn" data-panel="cartera">👥 Cartera y Semáforo</button>
+      <button class="nav-btn" data-panel="cartera">🚦 Semáforo de Clientes</button>
       <button class="nav-btn" data-panel="asesores">🏆 Asesores</button>
       <button class="nav-btn" data-panel="bi">🧠 BI &amp; Segmentación</button>
       <button class="nav-btn" data-panel="proyecciones">📈 Proyecciones &amp; Funnel</button>
@@ -49,7 +49,7 @@
         <button class="menu-toggle" onclick="toggleSidebar(true)" aria-label="Menú">☰</button>
         <div>
           <div class="page-title" id="pageTitle">Resumen Ejecutivo</div>
-          <div class="page-subtitle" id="pageSubtitle">Industrias Mischen SAC · Offline-First v2.1</div>
+          <div class="page-subtitle" id="pageSubtitle">Industrias Mischen SAC · Offline-First v2.3</div>
         </div>
       </div>
       <div class="topbar-actions">
@@ -148,7 +148,7 @@
                 <tr>
                   <th>Fecha</th><th>Factura</th><th>Cliente</th><th>Asesor</th><th>Familia</th>
                   <th>Producto</th><th class="text-right">Cant.</th><th class="text-right">Vol. Equiv.</th>
-                  <th>Pago</th><th>Moneda</th><th class="text-right">Monto (S/)</th>
+                  <th>Pago</th><th>Moneda</th><th class="text-right" id="thResMonto">Monto (S/)</th>
                 </tr>
               </thead>
               <tbody id="tbodyResDetalle"></tbody>
@@ -180,37 +180,7 @@
           <button class="btn btn-outline btn-sm" onclick="exportClientesCSV()">Exportar CSV</button>
         </div>
 
-        <div class="tabs">
-          <button class="tab-btn active" data-sub="cartera-clientes">Clientes en Cartera</button>
-          <button class="tab-btn" data-sub="cartera-semaforo">Semaforización por Desfase de Ciclo</button>
-        </div>
-
-        <div class="subpanel active" id="cartera-clientes">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Directorio de Clientes (<span id="cliCount">0</span>)</div>
-                <div class="card-sub">Operaciones (Días) agrupa facturas del mismo día como 1 compra · Facturas muestra el total de comprobantes</div>
-              </div>
-              <input type="text" id="searchClientes" placeholder="Buscar RUC o Razón Social..." style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;" />
-            </div>
-            <div class="table-wrap" style="max-height:540px;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>RUC / DNI</th><th>Cliente</th><th>Asesor</th>
-                    <th class="text-right">Operaciones (Días)</th><th class="text-right">Facturas</th>
-                    <th class="text-right">Ciclo Normal</th><th class="text-right">Desfase</th>
-                    <th class="text-right">Monto Total (S/)</th><th>Última Compra</th><th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyClientes"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="subpanel" id="cartera-semaforo">
+        <div id="cartera-semaforo">
           <div class="semaforo-grid" id="semaforoPills"></div>
           <div class="card">
             <div class="card-header">
@@ -343,7 +313,7 @@
       <section class="panel" id="panel-proyecciones">
         <details class="guide-banner">
           <summary>💡 Guía rápida: ¿Cómo interpretar el Forecast y el Funnel?</summary>
-          <p>El <strong>Forecast de 3 escenarios</strong> proyecta tus ingresos según la tendencia histórica lineal: <em>Base</em> (tendencia actual), <em>Optimista (+15%)</em> y <em>Conservador (-15%)</em>. El <strong>Funnel</strong> muestra la conversión y valor histórico de tu cartera global; haz clic en cualquier escalón para ir directo a esos clientes en <em>Cartera y Semáforo</em>.</p>
+          <p>El <strong>Forecast de 3 escenarios</strong> proyecta tus ingresos según la tendencia histórica lineal: <em>Base</em> (tendencia actual), <em>Optimista (+15%)</em> y <em>Conservador (-15%)</em>. El <strong>Funnel</strong> muestra la conversión y valor histórico de tu cartera global; haz clic en cualquier escalón para ir directo a esos clientes en <em>Semáforo de Clientes</em>.</p>
         </details>
 
         <div class="card" style="padding:12px 16px;">
@@ -567,14 +537,24 @@
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" onclick="exportFullBackupJSON()">Exportar Respaldo (.json)</button>
               <label class="btn btn-outline btn-sm" style="cursor:pointer;">Restaurar (.json)<input type="file" id="jsonRestoreInput" accept=".json" style="display:none" /></label>
-              <button class="btn btn-danger btn-sm" onclick="resetToSeedData()">Restablecer v2.1</button>
+              <button class="btn btn-danger btn-sm" onclick="resetToSeedData()">Restablecer v2.3</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-header"><div><div class="card-title">📋 Hoja de Cambios (Changelog)</div><div class="card-sub">Historial de mejoras por versión</div></div></div>
             <div class="changelog-entry">
-              <h4>v2.1 — 2026-12-19 (Actual)</h4>
+              <h4>v2.3 — 2026-12-24 (Actual)</h4>
+              <ul>
+                <li><strong>Drill-down interactivo en gráficos:</strong> clic en barras, sectores, líneas o puntos abre una pantalla desplegable con el detalle exacto de operaciones.</li>
+                <li><strong>Concordancia de moneda:</strong> símbolos y etiquetas (<code>S/</code> o <code>US$</code>) consistentes en todos los gráficos, KPIs, tablas y modales según el filtro de moneda.</li>
+                <li><strong>Ordenamiento por cabecera en tablas:</strong> clic en cualquier columna para ordenar ascendente/descendente según su tipo de dato (texto, número o fecha).</li>
+                <li><strong>Renombre y limpieza:</strong> <em>Cartera y Semáforo</em> pasa a <strong>Semáforo de Clientes</strong> y se elimina la pestaña duplicada <em>Clientes en cartera</em>.</li>
+                <li><strong>Datos de contacto en modal de cliente:</strong> muestra Contacto, Celular, Ciudad, Dirección, Sector, Línea de Crédito y Observaciones.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry" style="border-left-color:#94A3B8;">
+              <h4 style="color:#475569;">v2.1 — 2026-12-19</h4>
               <ul>
                 <li><strong>Fuente única global de semaforización</strong> (<code>getGlobalClientHealthMap</code>): estado real histórico en todos los paneles.</li>
                 <li><strong>Resumen Ejecutivo:</strong> asesores inactivos visibles en cuotas/participación (<code>⚪ Inactivo</code>).</li>
@@ -608,7 +588,8 @@
       <button class="close-btn" onclick="closeModal('clientModal')">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="kpi-grid" id="cmKpis" style="margin-bottom:14px;"></div>
+      <div class="kpi-grid" id="cmKpis" style="margin-bottom:12px;"></div>
+      <div class="client-contact-box" id="cmContactBox"></div>
       <div class="table-wrap" style="max-height:360px;">
         <table>
           <thead><tr><th>Fecha</th><th>Factura</th><th>Asesor</th><th>Producto</th><th class="text-right">Cant.</th><th>Pago</th><th>Moneda</th><th class="text-right">Total Fact.</th></tr></thead>
@@ -780,6 +761,38 @@
     <div class="modal-footer">
       <button class="btn btn-outline btn-sm" onclick="closeModal('widgetModal')">Cancelar</button>
       <button class="btn btn-primary btn-sm" onclick="saveWidget()">Guardar Widget</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DRILL-DOWN DE GRÁFICOS -->
+<div class="modal-backdrop" id="drilldownModal">
+  <div class="modal" style="max-width:1040px;">
+    <div class="modal-header">
+      <div>
+        <div class="card-title" id="ddTitle">Detalle del Gráfico</div>
+        <div class="card-sub" id="ddSub">Operaciones asociadas a la selección</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('drilldownModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="kpi-grid" id="ddKpis" style="margin-bottom:14px;"></div>
+      <div class="table-wrap" style="max-height:420px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Factura</th><th>Cliente</th><th>Asesor</th>
+              <th>Familia</th><th>Producto</th><th class="text-right">Cant.</th>
+              <th class="text-right">Vol. Equiv.</th><th>Pago</th><th>Moneda</th>
+              <th class="text-right" id="thDdMonto">Monto</th>
+            </tr>
+          </thead>
+          <tbody id="ddTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('drilldownModal')">Cerrar</button>
     </div>
   </div>
 </div>
