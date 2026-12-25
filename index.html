@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Industrias Mischen SAC — BI Gestión Comercial v2.3</title>
+  <title>Industrias Mischen SAC — BI Gestión Comercial v2.4</title>
   <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23F97316'/><text x='50%25' y='64%25' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>M</text></svg>" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -19,7 +19,7 @@
       <div class="brand-text">
         <h1>Industrias Mischen</h1>
         <span>BI Gestión Comercial</span>
-        <div><span class="version-pill">v2.3</span></div>
+        <div><span class="version-pill">v2.4</span></div>
       </div>
     </div>
 
@@ -49,7 +49,7 @@
         <button class="menu-toggle" onclick="toggleSidebar(true)" aria-label="Menú">☰</button>
         <div>
           <div class="page-title" id="pageTitle">Resumen Ejecutivo</div>
-          <div class="page-subtitle" id="pageSubtitle">Industrias Mischen SAC · Offline-First v2.3</div>
+          <div class="page-subtitle" id="pageSubtitle">Industrias Mischen SAC · Offline-First v2.4</div>
         </div>
       </div>
       <div class="topbar-actions">
@@ -216,8 +216,7 @@
               <div class="card-sub">Recompra y salud de cartera evaluadas sobre el <strong>histórico global</strong> (no solo el mes filtrado)</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select id="selectAsesorDetalle" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"></select>
-              <button class="btn btn-primary btn-sm" onclick="exportExecutiveSummary('asesor')">📄 Resumen Individual</button>
+              <button class="btn btn-primary btn-sm" onclick="exportExecutiveSummary('asesor')">📄 Resumen Individual / Equipo</button>
             </div>
           </div>
           <div class="kpi-grid" id="asesorKpis"></div>
@@ -239,18 +238,29 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Desglose por Familia y Presentación (Asesor seleccionado)</div>
-              <div class="card-sub">Volumen equivalente exacto por SKU y participación</div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Desglose por Familia y Presentación</div>
+                <div class="card-sub" id="asesorMixSubtitle">Volumen equivalente exacto por SKU y participación</div>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:360px;">
+              <table>
+                <thead><tr><th>Familia</th><th>Presentación / Producto</th><th class="text-right">Cant. Vendida</th><th class="text-right">Volumen Equiv.</th><th>Unidad</th><th class="text-right">Facturas</th></tr></thead>
+                <tbody id="tbodyAsesorMix"></tbody>
+              </table>
             </div>
           </div>
-          <div class="table-wrap" style="max-height:380px;">
-            <table>
-              <thead><tr><th>Familia</th><th>Presentación / Producto</th><th class="text-right">Cant. Vendida</th><th class="text-right">Volumen Equiv.</th><th>Unidad</th><th class="text-right">Facturas</th></tr></thead>
-              <tbody id="tbodyAsesorMix"></tbody>
-            </table>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Participación por Familia (Dona)</div>
+                <div class="card-sub">Agrupado solo por familia de producto · Clic para ver detalle</div>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartAsesorFamiliaDona"></canvas></div>
           </div>
         </div>
       </section>
@@ -537,14 +547,22 @@
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" onclick="exportFullBackupJSON()">Exportar Respaldo (.json)</button>
               <label class="btn btn-outline btn-sm" style="cursor:pointer;">Restaurar (.json)<input type="file" id="jsonRestoreInput" accept=".json" style="display:none" /></label>
-              <button class="btn btn-danger btn-sm" onclick="resetToSeedData()">Restablecer v2.3</button>
+              <button class="btn btn-danger btn-sm" onclick="resetToSeedData()">Restablecer v2.4</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-header"><div><div class="card-title">📋 Hoja de Cambios (Changelog)</div><div class="card-sub">Historial de mejoras por versión</div></div></div>
             <div class="changelog-entry">
-              <h4>v2.3 — 2026-12-24 (Actual)</h4>
+              <h4>v2.4 — 2026-12-24 (Actual)</h4>
+              <ul>
+                <li><strong>Comparativo YoY justo (Resumen Ejecutivo):</strong> al filtrar por mes se compara <em>mismo mes vs. mismo mes del año anterior</em>; al elegir <em>Todos los meses</em> se compara el acumulado YTD a la misma fecha de corte.</li>
+                <li><strong>Filtro unificado en Asesores:</strong> se eliminó el desplegable interno; todo el panel ahora responde directamente al filtro global <code>Asesor</code>.</li>
+                <li><strong>Dona por Familia en Asesores:</strong> nueva tarjeta con gráfico de dona agrupado solo por familia de producto (valor, <code>%</code> y drill-down al hacer clic).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry" style="border-left-color:#94A3B8;">
+              <h4 style="color:#475569;">v2.3 — 2026-12-24</h4>
               <ul>
                 <li><strong>Drill-down interactivo en gráficos:</strong> clic en barras, sectores, líneas o puntos abre una pantalla desplegable con el detalle exacto de operaciones.</li>
                 <li><strong>Concordancia de moneda:</strong> símbolos y etiquetas (<code>S/</code> o <code>US$</code>) consistentes en todos los gráficos, KPIs, tablas y modales según el filtro de moneda.</li>

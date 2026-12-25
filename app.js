@@ -375,7 +375,6 @@ function bindEvents() {
   document.getElementById('searchSemaforo').addEventListener('input', renderCartera);
   document.getElementById('searchMProd').addEventListener('input', renderMaestros);
   document.getElementById('searchMCli').addEventListener('input', renderMaestros);
-  document.getElementById('selectAsesorDetalle').addEventListener('change', renderAsesores);
 
   document.getElementById('excelInput').addEventListener('change', handleExcelUpload);
   document.getElementById('jsonRestoreInput').addEventListener('change', handleJsonRestore);
@@ -426,14 +425,28 @@ function renderResumen() {
   const ticketProm = facturasSet.size ? totalMonto / facturasSet.size : 0;
 
   const fAnio = document.getElementById('fAnio').value;
+  const fMesYoy = document.getElementById('fMes').value;
   let yoyHtml = `<span class="delta flat">Sin filtro de año</span>`;
   const allNoDate = getFilteredSales(true);
   if (fAnio !== 'ALL') {
     const prevYear = String(Number(fAnio) - 1);
-    const prevMonto = allNoDate.filter(r => r.f.startsWith(prevYear)).reduce((s, r) => s + r.monto, 0);
+    const refMD = (STATE.config.fecha_referencia || new Date().toISOString().slice(0, 10)).slice(5, 10);
+    let prevRows = [];
+    let labelVs = prevYear;
+    if (fMesYoy !== 'ALL') {
+      prevRows = allNoDate.filter(r => r.f.startsWith(`${prevYear}-${fMesYoy}`));
+      labelVs = `${prevYear}-${fMesYoy}`;
+    } else {
+      const cutoff = `${prevYear}-${refMD}`;
+      prevRows = allNoDate.filter(r => r.f.startsWith(prevYear) && r.f <= cutoff);
+      labelVs = `${prevYear} YTD`;
+    }
+    const prevMonto = prevRows.reduce((s, r) => s + r.monto, 0);
     if (prevMonto > 0) {
       const pct = ((totalMonto - prevMonto) / prevMonto) * 100;
-      yoyHtml = `<span class="delta ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${fmtPct(Math.abs(pct))} vs ${prevYear}</span>`;
+      yoyHtml = `<span class="delta ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${fmtPct(Math.abs(pct))} vs ${labelVs}</span>`;
+    } else {
+      yoyHtml = `<span class="delta flat">Sin base ${labelVs}</span>`;
     }
   }
   const saludables = cliGlobalList.filter(c => c.sem.key === 'normal').length;
@@ -714,13 +727,11 @@ function renderAsesores() {
   const allRows = getFilteredSales(false);
   const healthMap = getGlobalClientHealthMap();
   const asesores = [...new Set(allRows.map(r => r.a))].sort();
-  const sel = document.getElementById('selectAsesorDetalle');
-  const prevVal = sel.value;
-  sel.innerHTML = asesores.map(a => `<option value="${a}">${formatAsesorLabel(a, false)}</option>`).join('');
-  if (asesores.includes(prevVal)) sel.value = prevVal;
-  const activeAsesor = sel.value || asesores[0];
-
-  const aRows = allRows.filter(r => r.a === activeAsesor);
+  const fAsesorGlobal = document.getElementById('fAsesor').value;
+  const activeAsesor = fAsesorGlobal !== 'ALL' ? fAsesorGlobal : 'ALL';
+  const aRows = activeAsesor === 'ALL' ? allRows : allRows.filter(r => r.a === activeAsesor);
+  const mixSub = document.getElementById('asesorMixSubtitle');
+  if (mixSub) mixSub.textContent = activeAsesor === 'ALL' ? 'Consolidado del equipo · Volumen equivalente por SKU' : `Asesor: ${formatAsesorLabel(activeAsesor, false)} · Volumen equivalente por SKU`;
   const aMonto = aRows.reduce((s, r) => s + r.monto, 0);
   const aVol = aRows.reduce((s, r) => s + r.volumen, 0);
   const aCliKeys = [...new Set(aRows.map(r => r.r || r.c))];
@@ -739,16 +750,21 @@ function renderAsesores() {
     return true;
   }).length;
 
-  // Avance de cuota
+  // Avance de cuota (individual o consolidado si es ALL)
   const cuotasHist = STATE.config.cuotas_historicas || {};
   const periodo = (fAnio !== 'ALL' && fMes !== 'ALL') ? `${fAnio}-${fMes}` : (fAnio !== 'ALL' ? fAnio : (STATE.config.fecha_referencia || '2026-12').slice(0,7));
   let meta = 0;
-  if (fAnio !== 'ALL' && fMes !== 'ALL') meta = Number((cuotasHist[periodo] && cuotasHist[periodo][activeAsesor]) || 0);
-  else if (fAnio !== 'ALL') Object.keys(cuotasHist).filter(k => k.startsWith(fAnio)).forEach(k => { meta += Number(cuotasHist[k][activeAsesor] || 0); });
-  if (isAsesorActive(activeAsesor) && meta === 0) {
-    const aObj = STATE.asesores.find(a => a.nombre === activeAsesor);
-    meta = Number(aObj ? aObj.cuota_mensual : 0);
-  }
+  const targets = activeAsesor === 'ALL' ? STATE.asesores.map(a => a.nombre) : [activeAsesor];
+  targets.forEach(tName => {
+    let mInd = 0;
+    if (fAnio !== 'ALL' && fMes !== 'ALL') mInd = Number((cuotasHist[periodo] && cuotasHist[periodo][tName]) || 0);
+    else if (fAnio !== 'ALL') Object.keys(cuotasHist).filter(k => k.startsWith(fAnio)).forEach(k => { mInd += Number(cuotasHist[k][tName] || 0); });
+    if (isAsesorActive(tName) && mInd === 0) {
+      const aObj = STATE.asesores.find(a => a.nombre === tName);
+      mInd = Number(aObj ? aObj.cuota_mensual : 0);
+    }
+    meta += mInd;
+  });
   const avancePct = meta > 0 ? (aMonto / meta) * 100 : 0;
 
   document.getElementById('asesorKpis').innerHTML = `
@@ -812,6 +828,30 @@ function renderAsesores() {
   });
   document.getElementById('tbodyAsesorMix').innerHTML = Object.values(mix).sort((a,b) => b.v - a.v)
     .map(m => `<tr><td>${m.familia}</td><td>${m.p}</td><td class="text-right">${fmtN(m.q)}</td><td class="text-right"><strong>${fmtN(m.v)}</strong></td><td>${m.u}</td><td class="text-right">${m.f.size}</td></tr>`).join('');
+
+  // Gráfico de Dona agrupado solo por Familia
+  const famMontoMap = {};
+  aRows.forEach(r => { famMontoMap[r.familia] = (famMontoMap[r.familia] || 0) + r.monto; });
+  const famKeys = Object.keys(famMontoMap).sort((a, b) => famMontoMap[b] - famMontoMap[a]);
+  const famVals = famKeys.map(k => famMontoMap[k]);
+  const famTotal = famVals.reduce((a, b) => a + b, 0) || 1;
+  destroyChart('chartAsesorFamiliaDona');
+  CHARTS['chartAsesorFamiliaDona'] = new Chart(document.getElementById('chartAsesorFamiliaDona'), {
+    type: 'doughnut',
+    data: {
+      labels: famKeys.map(k => `${k}: ${fmtM(famMontoMap[k])} (${fmtPct((famMontoMap[k] / famTotal) * 100)})`),
+      datasets: [{ data: famVals, backgroundColor: ['#F97316', '#0F172A', '#FB923C', '#16A34A', '#64748B', '#FDBA74', '#94A3B8'] }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } },
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const fam = famKeys[els[0].index];
+        openDrilldownModal(`Familia: ${fam}`, activeAsesor === 'ALL' ? 'Consolidado del equipo' : `Asesor: ${formatAsesorLabel(activeAsesor, false)}`, aRows.filter(r => r.familia === fam));
+      }
+    }
+  });
 }
 
 /* ======================== PANEL 4: BI & SEGMENTACIÓN (MEJORADO) ======================== */
@@ -1492,13 +1532,13 @@ function exportExecutiveSummary(scope) {
   const rows = getFilteredSales();
   const healthMap = getGlobalClientHealthMap();
   const isAsesor = scope === 'asesor';
-  const targetAsesor = document.getElementById('selectAsesorDetalle').value;
-  const scopedRows = isAsesor ? rows.filter(r => r.a === targetAsesor) : rows;
+  const targetAsesor = document.getElementById('fAsesor').value;
+  const scopedRows = (isAsesor && targetAsesor !== 'ALL') ? rows.filter(r => r.a === targetAsesor) : rows;
   const clientes = [...new Set(scopedRows.map(r => r.r || r.c))].map(k => healthMap.get(k)).filter(Boolean).sort((a,b)=>b.monto-a.monto);
   const totalMonto = scopedRows.reduce((s, r) => s + r.monto, 0);
   const totalVol = scopedRows.reduce((s, r) => s + r.volumen, 0);
   const facturas = new Set(scopedRows.map(r => r.n)).size;
-  const titulo = isAsesor ? `Resumen Ejecutivo — Asesor: ${formatAsesorLabel(targetAsesor, false)}` : 'Resumen Ejecutivo General — Gestión Comercial';
+  const titulo = (isAsesor && targetAsesor !== 'ALL') ? `Resumen Ejecutivo — Asesor: ${formatAsesorLabel(targetAsesor, false)}` : 'Resumen Ejecutivo General — Gestión Comercial';
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${titulo}</title>
   <style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a;max-width:900px;margin:auto}h1{color:#EA580C;border-bottom:3px solid #F97316;padding-bottom:8px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.box{border:1px solid #e2e8f0;border-top:4px solid #F97316;padding:12px;border-radius:8px}.lbl{font-size:11px;color:#64748b;text-transform:uppercase}.val{font-size:20px;font-weight:bold;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px;text-align:left}th{background:#FFF7ED}</style></head>
   <body><h1>Industrias Mischen SAC — ${titulo}</h1>
